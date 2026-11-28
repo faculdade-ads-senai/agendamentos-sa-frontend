@@ -19,7 +19,7 @@ export default function Notifications() {
   }, [unread, refresh])
   async function mark(id) {
     setBusy(id); setError('')
-    try { await readNotification(id); setRefresh(value => value + 1) }
+    try { await readNotification(id); window.dispatchEvent(new Event('notifications-updated')); setRefresh(value => value + 1) }
     catch (problem) { setError(problem.message) }
     finally { setBusy(null) }
   }

@@ -1,0 +1,18 @@
+{
+  "id": "/app/",
+  "name": "Agenda SA — Paciente",
+  "short_name": "Agenda SA",
+  "description": "Agende e acompanhe suas consultas na Agenda SA.",
+  "lang": "pt-BR",
+  "start_url": "/app/",
+  "scope": "/app/",
+  "display": "standalone",
+  "background_color": "#f8f8f3",
+  "theme_color": "#174637",
+  "prefer_related_applications": false,
+  "icons": [
+    { "src": "/app/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/app/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/app/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

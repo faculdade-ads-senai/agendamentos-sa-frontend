@@ -1,6 +1,8 @@
 import SidePanel from './components/SidePanel.jsx'
 import Doctors from './doctors/Doctors.jsx'
+import DoctorHome from './doctors/DoctorHome.jsx'
 import Notifications from './account/Notifications.jsx'
+import NotificationBell from './account/NotificationBell.jsx'
 import Profile from './account/Profile.jsx'
 import PatientHome from './patient/PatientHome.jsx'
 import PatientAppointments from './agenda/PatientAppointments.jsx'
@@ -11,6 +13,23 @@ import { USE_MOCK, authenticateMockUser, getMockLoginUsers, startGoogleLogin, lo
 import './style.css'
 import Users from './users/Users.jsx'
 import Agenda from './agenda/Agenda.jsx'
+import { additionalRoute } from './components/AdditionalRoutes.jsx'
+import ConnectionGuard from './components/ConnectionGuard.jsx'
+import { PatientAppOnly, PwaControls, PwaProvider } from './pwa/PwaTools.jsx'
+import { isPatientAppPath, resumePatientAppReturn } from './pwa/navigation.js'
+
+const patientApp = isPatientAppPath(window.location.pathname)
+
+async function reconnectPatientApp() {
+  try {
+    const current = await getCurrentUser()
+    window.dispatchEvent(new CustomEvent('pwa-session-refreshed', { detail: current }))
+    window.dispatchEvent(new Event('pwa-data-refresh'))
+    window.dispatchEvent(new Event('notifications-updated'))
+  } catch (problem) {
+    if (problem.status !== 401) throw problem
+  }
+}
 
 const inputClass = 'w-full rounded-xl border border-ink/20 bg-white px-4 py-3.5 text-sm text-ink outline-none focus:border-pine focus:ring-2 focus:ring-pine/25'
 
@@ -23,6 +42,13 @@ function App() {
   const [busy, setBusy] = useState(false)
   const [hash, setHash] = useState(window.location.hash)
   const generation = useRef(0)
+
+  useEffect(() => {
+    if (!patientApp) return
+    const refreshed = event => { setUser(event.detail); setError('') }
+    window.addEventListener('pwa-session-refreshed', refreshed)
+    return () => window.removeEventListener('pwa-session-refreshed', refreshed)
+  }, [])
 
   useEffect(() => {
     const changed = () => setHash(window.location.hash)
@@ -129,50 +155,54 @@ function App() {
     window.location.hash = ''
   }
 
+  if (!checking && user && patientApp && user.perfil !== 'PACIENTE') return <PatientAppOnly busy={busy} error={error} onLogout={logout} />
+
   if (!checking && user) {
     const patient = user.perfil === 'PACIENTE'
     const appointmentsPage = ['#/minhas-consultas', '#/minhas-consultas/', '#/agendamentos'].includes(hash)
     const doctorsPage = hash === '#/medicos'
     const profilePage = hash === '#/cadastro'
     const admin = user.perfil === 'ADMIN'
-    const agendaPage = hash === '#/agenda' || hash === '#/agenda/'
+    const doctorHome = user.perfil === 'MEDICO' && ['', '#', '#/'].includes(hash)
+    const googleAgendaReturn = patient && new URL(window.location.href).searchParams.has('google_agenda')
+    const agendaPage = hash === '#/agenda' || hash === '#/agenda/' || (patient && hash === '#/integracoes/google-agenda') || googleAgendaReturn
     const usersPage = hash.startsWith('#/usuarios')
+    const extraPage = googleAgendaReturn ? null : additionalRoute(hash, user, () => setBooking(true))
     return <main className="min-h-dvh bg-paper text-ink">
       <header className="border-b border-ink/15 bg-pine text-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-5 md:px-8">
           <a href="#/" className="flex items-center gap-3 font-semibold"><span aria-hidden="true" className="grid size-9 place-items-center rounded-xl bg-mint text-2xl text-pine">+</span>Agenda SA</a>
           <nav aria-label="Navegação principal" className="flex flex-wrap items-center gap-5 text-sm">
-            <a href="#/" aria-current={!usersPage && !agendaPage && !appointmentsPage && !doctorsPage && !profilePage ? 'page' : undefined} className="hover:underline">Início</a>
+            <a href="#/" aria-current={!extraPage && !usersPage && !agendaPage && !appointmentsPage && !doctorsPage && !profilePage ? 'page' : undefined} className="hover:underline">Início</a>
             {!admin && <a href="#/minhas-consultas" aria-current={appointmentsPage ? "page" : undefined} className="hover:underline">Minhas consultas</a>}
             <a href="#/agenda" aria-current={agendaPage ? "page" : undefined} className="hover:underline">Agenda</a>
             {admin && <a href="#/usuarios" aria-current={usersPage ? 'page' : undefined} className="font-semibold hover:underline">Usuários</a>}
             {admin && <a href="#/medicos" aria-current={doctorsPage ? 'page' : undefined} className="hover:underline">Médicos</a>}
+            {!admin && <a href="#/equipe" aria-current={hash === '#/equipe' ? 'page' : undefined} className="hover:underline">Equipe médica</a>}
             {admin && <a href="#/agendamentos" aria-current={appointmentsPage ? 'page' : undefined} className="hover:underline">Agendamentos</a>}
-            <button type="button" onClick={() => setInboxOpen(true)} aria-label="Abrir caixa de entrada de notificações" aria-haspopup="dialog" aria-expanded={inboxOpen} aria-controls={inboxOpen ? 'notifications-inbox' : undefined} className="rounded-xl border border-white/30 p-2.5 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white">
-              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
-                <path d="M10 21h4" />
-              </svg>
-            </button>
             <a href="#/cadastro" aria-current={profilePage ? 'page' : undefined} className="hover:underline">Meu cadastro</a>
-            <span>{user.nome} · {user.perfil}</span>
+            <span>{user.nome}</span>
+            <div role="group" aria-label="Ações da sessão" className="flex shrink-0 items-center gap-3">
+            <NotificationBell key={user.id} open={inboxOpen} onOpen={() => setInboxOpen(true)} />
             <button disabled={busy} onClick={logout} className="rounded-xl border border-white/40 px-4 py-2 hover:bg-white/10">{busy ? 'Saindo…' : 'Sair'}</button>
+            </div>
           </nav>
         </div>
       </header>
       <div className="mx-auto max-w-6xl px-5 py-10 md:px-8">
+        {patient && <PwaControls busy={busy} />}
         {error && <p role="alert" className="mb-5 rounded-xl bg-red-50 p-4 text-sm text-red-800">{error}</p>}
-        {profilePage ? <Profile user={user} onUpdated={onSelfChange} /> : admin && doctorsPage ? <Doctors /> : agendaPage ? <Agenda /> : appointmentsPage ? <><PatientAppointments key={user.id} user={user} refresh={booking} />{admin && <button onClick={() => setBooking(true)} className="mt-6 rounded-xl bg-pine px-5 py-3 text-sm font-semibold text-white">Novo agendamento</button>}</> : patient && !usersPage ? <PatientHome user={user} onBook={() => setBooking(true)} /> : admin && usersPage ? <Users key={user.id} hash={hash} user={user} onForbidden={onForbidden} onSelfChange={onSelfChange} /> : <>
+        {extraPage || (profilePage && !googleAgendaReturn ? <Profile user={user} onUpdated={onSelfChange} /> : admin && doctorsPage ? <Doctors /> : agendaPage ? <Agenda key={user.id} user={user} /> : appointmentsPage ? <><PatientAppointments key={user.id} user={user} refresh={booking} />{admin && <button onClick={() => setBooking(true)} className="mt-6 rounded-xl bg-pine px-5 py-3 text-sm font-semibold text-white">Novo agendamento</button>}</> : patient && !usersPage ? <PatientHome user={user} refresh={booking} onBook={options => setBooking(options || true)} /> : admin && usersPage ? <Users key={user.id} hash={hash} user={user} onForbidden={onForbidden} onSelfChange={onSelfChange} /> : doctorHome ? <DoctorHome user={user} onInbox={() => setInboxOpen(true)} /> : <>
           {!admin && usersPage && <p role="alert" className="mb-5 rounded-xl bg-red-50 p-4 text-sm text-red-800">A administração de usuários é exclusiva do perfil ADMIN.</p>}
           <h1 className="font-serif text-4xl md:text-5xl">Olá, {user.nome}</h1>
           <p className="mt-5 text-ink/75">Você está conectado à Agenda SA.</p>
           {user.perfil === "PACIENTE" && <button onClick={() => setBooking(true)} className="mt-8 rounded-xl bg-pine px-5 py-3 text-sm font-semibold text-white hover:bg-ink">Agendar consulta</button>}
 
           {admin && <a href="#/usuarios" className="mt-8 inline-block rounded-xl bg-pine px-5 py-3 text-sm font-semibold text-white hover:bg-ink">Gerenciar usuários</a>}
-        </>}
+        </>)}
       </div>
       {inboxOpen && <SidePanel id="notifications-inbox" title="Caixa de entrada" onClose={() => setInboxOpen(false)}><Notifications /></SidePanel>}
-      {booking && <Booking user={user} onClose={() => setBooking(false)} />}
+      {booking && <Booking user={user} initialDoctorId={typeof booking === 'object' ? booking.doctorId : undefined} initialDay={typeof booking === 'object' ? booking.day : undefined} onClose={() => setBooking(false)} />}
     </main>
   }
 
@@ -220,7 +250,7 @@ function App() {
   )
 }
 
-createRoot(document.getElementById('root')).render(<App />)
+if (!resumePatientAppReturn()) createRoot(document.getElementById('root')).render(<PwaProvider><ConnectionGuard onReconnect={patientApp ? reconnectPatientApp : undefined}><App /></ConnectionGuard></PwaProvider>)
 
 
 

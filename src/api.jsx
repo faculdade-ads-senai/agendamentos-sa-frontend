@@ -1,5 +1,7 @@
 import { personalPayload } from './users/personal.js'
 import { createHttp } from './http.js'
+import { rememberPatientAppReturn } from './pwa/navigation.js'
+import { trackWrites } from './pwa/pendingWrites.js'
 export { ApiError } from './http.js'
 
 export const USE_MOCK = import.meta.env.VITE_USE_MOCK === 'true'
@@ -7,9 +9,9 @@ const baseUrl = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '')
 const mock = USE_MOCK ? await import('./mock.js') : null
 const http = createHttp({ baseUrl, transport: USE_MOCK ? (url, options) => mock.mockRequest(url, options) : fetch,
   onUnauthorized: () => window.dispatchEvent(new Event('session-expired')) })
-export const request = http.request
+export const request = trackWrites(http.request)
 export function clearSession() { http.reset() }
-export function startGoogleLogin() { window.location.assign(baseUrl + '/oauth2/authorization/google') }
+export function startGoogleLogin() { rememberPatientAppReturn(); window.location.assign(baseUrl + '/oauth2/authorization/google') }
 export function getMockLoginUsers() { return mock ? mock.listMockLoginUsers() : [] }
 export async function authenticateMockUser(id) { mock?.loginMockUser(id); http.reset() }
 export async function logoutSession() {
@@ -51,14 +53,17 @@ function appointmentView(item) {
     especialidade: item.medico.especialidade, tipo: item.medico.especialidade }
 }
 
-export async function getAppointments() {
+/** @param {import('./api.types').FiltrosAgendamentos} filters @returns {Promise<import('./api.types').AppointmentView[]>} */
+export async function getAppointments(filters = {}) {
   const session = await getCurrentUser()
   const path = session.perfil === 'ADMIN' ? '/api/v1/agendamentos' : '/api/v1/agendamentos/me'
   let page = 0
   const items = []
   let result
   do {
-    result = await request(path + '?' + new URLSearchParams({ page, size: 100 }))
+    const allowed = session.perfil === 'ADMIN' ? ['inicio', 'fim', 'medicoId', 'pacienteId', 'status'] : ['status']
+    const query = Object.fromEntries(Object.entries(filters).filter(([key, value]) => allowed.includes(key) && value !== '' && value != null))
+    result = await request(path + '?' + new URLSearchParams({ ...query, page, size: 100 }))
     items.push(...result.content.map(appointmentView))
     page += 1
   } while (page < result.totalPages)
@@ -103,7 +108,8 @@ export async function listAll(path, filters = {}) {
   return items
 }
 
-export const listDoctors = () => listAll('/api/v1/medicos')
+/** @param {import('./api.types').FiltrosMedicos} filters */
+export const listDoctors = (filters = {}) => listAll('/api/v1/medicos', Object.fromEntries(Object.entries(filters).filter(([key, value]) => ['ativo', 'especialidade'].includes(key) && value !== '' && value != null)))
 export const saveDoctor = (values, id) => request('/api/v1/medicos' + (id ? '/' + id : ''), { method: id ? 'PATCH' : 'POST', body: JSON.stringify(values) })
 export const getDoctorSchedule = id => request('/api/v1/medicos/' + id + '/agenda')
 export const saveDoctorSchedule = (id, janelas) => request('/api/v1/medicos/' + id + '/agenda', { method: 'PUT', body: JSON.stringify({ janelas }) })
@@ -113,6 +119,11 @@ export const removeBlock = (id, blockId) => request('/api/v1/medicos/' + id + '/
 export const updateProfile = ({ nome, telefone, endereco }) => request('/api/v1/usuarios/me', { method: 'PATCH', body: JSON.stringify({ nome, telefone, endereco }) })
 export const getProfile = () => request('/api/v1/usuarios/me')
 export const listNotifications = unread => listAll('/api/v1/notificacoes/me', { somenteNaoLidas: unread })
+/** @returns {Promise<number>} */
+export const getUnreadNotificationCount = async () => {
+  const page = await request('/api/v1/notificacoes/me?' + new URLSearchParams({ somenteNaoLidas: 'true', page: '0', size: '1' }))
+  return page.totalElements
+}
 export const readNotification = id => request('/api/v1/notificacoes/' + id + '/leitura', { method: 'PATCH' })
 export const cancelAppointment = (id, motivo) => request('/api/v1/agendamentos/' + id + '/cancelamento', { method: 'PATCH', body: JSON.stringify({ motivo }) })
 export const rescheduleAppointment = (id, inicio, motivo) => request('/api/v1/agendamentos/' + id + '/reagendamento', { method: 'PATCH', body: JSON.stringify({ inicio, motivo }) })
@@ -123,3 +134,33 @@ export const rescheduleAppointment = (id, inicio, motivo) => request('/api/v1/ag
 export const createInvite = id => request(`/api/v1/usuarios/${id}/convites`, { method: 'POST' })
 
 export const getPersonal = id => request(`/api/v1/usuarios/${id == null ? 'me' : id}/dados-pessoais`)
+
+/** @returns {Promise<{ autenticado: boolean }>} */
+export const getSessionStatus = () => request('/api/v1/auth/status', { authenticated: false })
+
+/** @param {number} id @returns {Promise<import('./api.types').MedicoResponse>} */
+export const getDoctor = id => request(`/api/v1/medicos/${id}`)
+
+/** @param {number} id @returns {Promise<import('./api.types').AgendamentoResponse>} */
+export const getAppointment = id => request(`/api/v1/agendamentos/${id}`)
+
+/** @param {number} id @returns {Promise<import('./api.types').AgendamentoResponse>} */
+export const completeAppointment = id => request(`/api/v1/agendamentos/${id}/conclusao`, { method: 'PATCH' })
+
+/** @param {number} id @returns {Promise<import('./api.types').ConviteResponse[]>} */
+export const listInvites = id => request(`/api/v1/usuarios/${id}/convites`)
+
+/** @param {number} userId @param {number} inviteId @returns {Promise<null>} */
+export const revokeInvite = (userId, inviteId) => request(`/api/v1/usuarios/${userId}/convites/${inviteId}`, { method: 'DELETE' })
+
+/** @returns {Promise<import('./api.types').GoogleAgendaStatus>} */
+export const getGoogleAgendaStatus = () => request('/api/v1/integracoes/google-agenda/status')
+export function connectGoogleAgenda() {
+  rememberPatientAppReturn()
+  if (USE_MOCK) throw new Error('A conexão com Google Agenda exige o ambiente integrado à API.')
+  window.location.assign(baseUrl + '/api/v1/integracoes/google-agenda/conectar')
+}
+/** @returns {Promise<null>} */
+export const disconnectGoogleAgenda = () => request('/api/v1/integracoes/google-agenda', { method: 'DELETE' })
+/** @returns {Promise<null>} */
+export const retryGoogleAgenda = () => request('/api/v1/integracoes/google-agenda/reprocessamento', { method: 'POST' })

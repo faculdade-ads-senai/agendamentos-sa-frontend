@@ -16,6 +16,11 @@
 
 body { margin: 0; }
 
+.patient-app body {
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  background: var(--color-paper);
+}
+
 .agenda-pattern {
   background-image: linear-gradient(#ffffff0b 1px, transparent 1px), linear-gradient(90deg, #ffffff0b 1px, transparent 1px);
   background-size: 48px 48px;

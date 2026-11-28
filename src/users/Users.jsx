@@ -148,6 +148,7 @@ function UserList({ page, setPage, user, onForbidden, onSelfChange, setNotice })
             <td className="px-5 py-4">{target.perfil}</td>
             <td className="px-5 py-4"><span className={`rounded-full px-3 py-1 text-xs ${target.ativo ? 'bg-mint text-pine' : 'bg-ink/10 text-ink/70'}`}>{target.ativo ? 'Ativo' : 'Inativo'}</span><span className="mt-2 block text-xs">{target.statusCadastro}{target.master ? ' · Master' : ''}{!target.cadastroCompleto ? ' · Cadastro incompleto' : ''}</span></td>
             <td className="px-5 py-4"><div className="flex gap-4">
+              <a href={`#/usuarios/${target.id}/convites`} className="font-semibold text-pine underline" aria-label={`Convites de ${target.nome}`}>Convites</a>
               {target.ativo && !target.master && !target.ativadoEm && <button disabled={busy != null} onClick={() => issueInvite(target)} className="font-semibold text-pine disabled:opacity-50">Gerar convite</button>}
               {busy == null ? <a href={`#/usuarios/${target.id}/editar`} className="font-semibold text-pine underline" aria-label={`Editar ${target.nome}`}>Editar</a> : <span className="text-ink/40">Editar</span>}
               <button disabled={target.master || !target.ativo || busy != null} onClick={() => inactivate(target)} className="font-semibold text-red-800 underline disabled:text-ink/40 disabled:no-underline" aria-label={`Inativar ${target.nome}`}>{busy === target.id ? 'Aguarde…' : 'Inativar'}</button>

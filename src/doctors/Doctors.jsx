@@ -12,21 +12,31 @@ export default function Doctors() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [refresh, setRefresh] = useState(0)
+  const [filters, setFilters] = useState({})
+  const [specialty, setSpecialty] = useState('')
+  const [active, setActive] = useState('')
   useEffect(() => {
     let active = true
     setLoading(true)
-    listDoctors().then(items => { if (active) setDoctors(items) })
+    setError('')
+    listDoctors(filters).then(items => { if (active) setDoctors(items) })
       .catch(problem => { if (active) setError(problem.message) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [refresh])
+  }, [refresh, filters])
   return <section>
-    <div className="mb-6 flex flex-wrap items-center justify-between gap-4"><h1 className="font-serif text-4xl">Médicos</h1><button className={buttonClass} onClick={() => setEditing({})}>Cadastrar médico</button></div>
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-4"><h1 className="font-serif text-4xl">Médicos</h1><a className={buttonClass} href="#/medicos/novo">Cadastrar médico</a></div>
+    <form className="mb-6 flex flex-wrap items-end gap-3" onSubmit={event => { event.preventDefault(); setFilters({ especialidade: specialty.trim(), ativo: active === '' ? '' : active === 'true' }) }}>
+      <Field label="Especialidade" value={specialty} maxLength={100} onChange={event => setSpecialty(event.target.value)} />
+      <label className="grid gap-2 text-sm font-semibold">Situação<select className={fieldClass} value={active} onChange={event => setActive(event.target.value)}><option value="">Todos</option><option value="true">Ativos</option><option value="false">Inativos</option></select></label>
+      <button className={secondaryClass}>Filtrar médicos</button>
+    </form>
     <Feedback error={error} />
-    {loading ? <p role="status">Carregando médicos…</p> : <div className="grid gap-4 md:grid-cols-2">
+    {error && <button className={secondaryClass} onClick={() => setRefresh(value => value + 1)}>Tentar novamente</button>}
+    {loading ? <p role="status">Carregando médicos…</p> : !error && <div className="grid gap-4 md:grid-cols-2">
       {doctors.map(item => <article key={item.id} className="rounded-2xl border border-ink/15 bg-white p-6">
         <h2 className="text-lg font-semibold">{item.nome}</h2><p className="mt-2 text-sm">{item.especialidade} · CRM {item.crm}/{item.ufCrm}</p><p className="mt-2 text-sm text-ink/60">{item.email} · {item.ativo ? 'Ativo' : 'Inativo'}</p>
-        <div className="mt-5 flex flex-wrap gap-3"><button className={secondaryClass} onClick={() => setEditing(item)}>Editar</button><button className={secondaryClass} onClick={() => setSchedule(item)}>Disponibilidade e bloqueios</button></div>
+        <div className="mt-5 flex flex-wrap gap-3"><button className={secondaryClass} onClick={() => setEditing(item)}>Editar</button><button className={secondaryClass} onClick={() => setSchedule(item)}>Disponibilidade e bloqueios</button><a className={secondaryClass} href={`#/medicos/${item.id}`}>Detalhes</a>{item.usuarioId == null && <a className={secondaryClass} href={`#/medicos/${item.id}/vincular`}>Vincular usuário</a>}</div>
       </article>)}
       {!doctors.length && <p>Nenhum médico cadastrado.</p>}
     </div>}

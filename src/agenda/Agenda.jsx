@@ -2,6 +2,7 @@ import Calendar from './Calendar.jsx'
 import React, { useCallback, useEffect, useState } from 'react'
 import { getAppointments } from '../api.jsx'
 import Modal from '../components/Modal.jsx'
+import GoogleAgenda from '../account/GoogleAgenda.jsx'
 
 const weekdays = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
 const fullDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full' })
@@ -25,7 +26,7 @@ function DayNumber({ date, today }) {
   return <span className={`inline-flex size-8 items-center justify-center rounded-full text-sm ${sameDay(date, today) ? 'bg-pine font-semibold text-white' : ''}`}>{date.getDate()}</span>
 }
 
-export default function Agenda() {
+export default function Agenda({ user }) {
   const [appointments, setAppointments] = useState([])
   const [selected, setSelected] = useState(null)
   const [error, setError] = useState('')
@@ -53,6 +54,7 @@ export default function Agenda() {
   }
 
   return <section>
+    {user.perfil === 'PACIENTE' && <GoogleAgenda />}
     {error && <p role="alert">{error}</p>}
     <Calendar appointments={appointments} eventButton={eventButton} />
     {selected && <Modal title="Detalhes da consulta" onClose={closeModal}>
@@ -65,6 +67,7 @@ export default function Agenda() {
         <dt className="text-ink/60">Médico</dt><dd>{selected.medico}</dd>
       </dl>
       {selected.observacoes && <p className="mt-6 rounded-xl bg-mint/50 p-4 text-sm">{selected.observacoes}</p>}
+      <a className="mt-6 inline-block text-sm font-semibold text-pine underline" href={`#/agendamentos/${selected.id}`}>Abrir consulta e ações</a>
     </Modal>}
   </section>
 }
