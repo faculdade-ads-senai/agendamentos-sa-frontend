@@ -97,6 +97,7 @@ test('user CRUD and invitations send official password-free DTOs with CSRF', asy
   await expect(page.getByRole('status').filter({ hasText: 'criado com sucesso' })).toBeVisible()
   expect(service.writes.find(w => w.path === '/api/v1/usuarios').body).toEqual({ nome: 'Ana', email: 'ana@example.com', perfil: 'PACIENTE', dadosPessoais: { cpf: '52998224725', dataNascimento: '1990-05-20', telefone: null, endereco: null } })
   await page.getByRole('button', { name: 'Gerar convite' }).click()
+  await page.getByRole('dialog', { name: 'Gerar convite', exact: true }).getByRole('button', { name: 'Confirmar emissão', exact: true }).click()
   await expect(page.getByRole('dialog', { name: 'Convite gerado' })).toBeVisible()
   await page.getByRole('button', { name: 'Fechar convite' }).click()
   await page.getByRole('link', { name: 'Editar Pessoa pendente' }).click()

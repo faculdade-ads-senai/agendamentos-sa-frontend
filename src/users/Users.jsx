@@ -3,6 +3,7 @@ import { emptyPersonal, oldBirth } from './personal.js'
 import React, { useEffect, useRef, useState } from 'react'
 import { deactivateUser, getUser, listUsers, saveUser, createInvite, getPersonal } from '../api.jsx'
 import { profiles, validateUser } from './validation.js'
+import InviteConfirmation from './InviteConfirmation.jsx'
 
 const inputClass = 'w-full rounded-xl border border-ink/20 bg-white px-4 py-3 text-sm outline-none focus:border-pine focus:ring-2 focus:ring-pine/25'
 const buttonClass = 'rounded-xl bg-pine px-5 py-3 text-sm font-semibold text-white hover:bg-ink disabled:opacity-50'
@@ -54,12 +55,12 @@ function UserList({ page, setPage, user, onForbidden, onSelfChange, setNotice })
   const [refresh, setRefresh] = useState(0)
   const [busy, setBusy] = useState(null)
   const [invite, setInvite] = useState(null)
+  const [inviteTarget, setInviteTarget] = useState(null)
   const pending = useRef(false)
   const mounted = useMounted()
 
   async function issueInvite(target) {
     if (pending.current) return
-    if (!window.confirm('Gerar convite? Um convite anterior ainda pendente será revogado.')) return
     pending.current = true
     setBusy(target.id)
     setError('')
@@ -123,6 +124,10 @@ function UserList({ page, setPage, user, onForbidden, onSelfChange, setNotice })
 
   return <>
     <Alert>{error}</Alert>
+    {inviteTarget && <InviteConfirmation user={inviteTarget} onClose={() => setInviteTarget(null)} onConfirm={() => {
+      setInviteTarget(null)
+      issueInvite(inviteTarget)
+    }} />}
     {invite && <section role="dialog" aria-modal="false" aria-label="Convite gerado" className="my-4 rounded-xl border border-pine/30 bg-white p-5">
       <p>Convite válido até {new Date(invite.expiraEm).toLocaleString('pt-BR')}.</p>
       <label className="mt-3 block text-sm">Link do convite
@@ -149,7 +154,7 @@ function UserList({ page, setPage, user, onForbidden, onSelfChange, setNotice })
             <td className="px-5 py-4"><span className={`rounded-full px-3 py-1 text-xs ${target.ativo ? 'bg-mint text-pine' : 'bg-ink/10 text-ink/70'}`}>{target.ativo ? 'Ativo' : 'Inativo'}</span><span className="mt-2 block text-xs">{target.statusCadastro}{target.master ? ' · Master' : ''}{!target.cadastroCompleto ? ' · Cadastro incompleto' : ''}</span></td>
             <td className="px-5 py-4"><div className="flex gap-4">
               <a href={`#/usuarios/${target.id}/convites`} className="font-semibold text-pine underline" aria-label={`Convites de ${target.nome}`}>Convites</a>
-              {target.ativo && !target.master && !target.ativadoEm && <button disabled={busy != null} onClick={() => issueInvite(target)} className="font-semibold text-pine disabled:opacity-50">Gerar convite</button>}
+              {target.ativo && !target.master && !target.ativadoEm && <button disabled={busy != null} onClick={() => setInviteTarget(target)} className="font-semibold text-pine disabled:opacity-50">Gerar convite</button>}
               {busy == null ? <a href={`#/usuarios/${target.id}/editar`} className="font-semibold text-pine underline" aria-label={`Editar ${target.nome}`}>Editar</a> : <span className="text-ink/40">Editar</span>}
               <button disabled={target.master || !target.ativo || busy != null} onClick={() => inactivate(target)} className="font-semibold text-red-800 underline disabled:text-ink/40 disabled:no-underline" aria-label={`Inativar ${target.nome}`}>{busy === target.id ? 'Aguarde…' : 'Inativar'}</button>
             </div></td>

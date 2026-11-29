@@ -153,6 +153,7 @@ test('invite history, generation and revocation use separate operations', async 
   await expect(page.getByRole('status').filter({ hasText: 'Convite revogado.' })).toBeVisible()
   await expect(page.getByText('REVOGADO', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Gerar convite' }).click()
+  await page.getByRole('dialog', { name: 'Gerar convite', exact: true }).getByRole('button', { name: 'Confirmar emissão', exact: true }).click()
   await expect(page.getByLabel('Link do convite', { exact: true })).toHaveValue('http://localhost:8080/convite/ficticio')
   expect(service.writes.map(item => item.method)).toEqual(['DELETE', 'POST'])
   expect(service.writes.every(item => item.body === null)).toBe(true)

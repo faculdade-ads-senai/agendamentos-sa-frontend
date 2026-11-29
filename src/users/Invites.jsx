@@ -4,6 +4,7 @@ import { Feedback, buttonClass, fieldClass, secondaryClass } from '../components
 import useResource from '../components/useResource.js'
 import { clinicDateTime } from '../agenda/rules.js'
 import ActionHistory from '../components/ActionHistory.jsx'
+import InviteConfirmation from './InviteConfirmation.jsx'
 
 export default function Invites({ userId }) {
   const load = useCallback(async () => {
@@ -15,6 +16,7 @@ export default function Invites({ userId }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [confirmInvite, setConfirmInvite] = useState(false)
   async function run(action, message) {
     if (busy) return
     setBusy(true); setError(''); setNotice(''); setInvite(null)
@@ -26,6 +28,10 @@ export default function Invites({ userId }) {
     <a href="#/usuarios" className="text-sm text-pine underline">Voltar aos usuários</a>
     <h1 className="mt-4 font-serif text-4xl">Convites do usuário</h1>
     <Feedback error={error || loadError} notice={notice} />
+    {confirmInvite && data && <InviteConfirmation user={data.user} onClose={() => setConfirmInvite(false)} onConfirm={() => {
+      setConfirmInvite(false)
+      run(async () => setInvite(await createInvite(userId)), 'Convite gerado.')
+    }} />}
     {invite && <div role="region" aria-label="Convite gerado" className="my-5 rounded-2xl border border-pine/30 bg-white p-5">
       <p className="text-sm">Válido até {clinicDateTime(invite.expiraEm)}. Copie antes de sair desta tela.</p>
       <label className="my-4 grid gap-2 text-sm">Link do convite<input className={fieldClass} readOnly value={invite.link} onFocus={event => event.target.select()} /></label>
@@ -36,9 +42,7 @@ export default function Invites({ userId }) {
     </div>}
     {loading ? <p role="status">Carregando convites…</p> : data && <>
       <p className="my-5">{data.user.nome} · {data.user.email}</p>
-      <button className={buttonClass} disabled={busy || !data.user.ativo || data.user.master || Boolean(data.user.ativadoEm)} onClick={() => {
-        if (window.confirm('Gerar convite? Um convite anterior ainda pendente será revogado.')) run(async () => setInvite(await createInvite(userId)), 'Convite gerado.')
-      }}>Gerar convite</button>
+      <button className={buttonClass} disabled={busy || !data.user.ativo || data.user.master || Boolean(data.user.ativadoEm)} onClick={() => setConfirmInvite(true)}>Gerar convite</button>
       <ul className="mt-6 grid gap-4">{data.invites.map(item => <li key={item.id} className="rounded-2xl border border-ink/15 bg-white p-5">
         <p className="font-semibold">{item.status}</p>
         <p className="my-3 text-sm">Criado em {clinicDateTime(item.criadoEm)} · Validade: {clinicDateTime(item.expiraEm)}</p>
