@@ -5,12 +5,14 @@
     "scripts": {
         "dev": "vite",
         "build": "vite build",
+        "build:vercel": "node scripts/build-vercel.mjs",
         "typecheck": "tsc --noEmit",
-        "lint": "eslint src test *.js --max-warnings=0",
+        "lint": "eslint src test scripts *.js --max-warnings=0",
         "test:auth": "node --test test/auth.test.mjs",
         "test": "node --test test/*.test.mjs",
         "test:e2e": "playwright test",
-        "test:pwa": "playwright test --config playwright.pwa.config.js"
+        "test:pwa": "playwright test --config playwright.pwa.config.js",
+        "test:deploy": "node --test test/deployment/*.test.mjs"
     },
     "dependencies": {
         "react": "^19.0.0",
